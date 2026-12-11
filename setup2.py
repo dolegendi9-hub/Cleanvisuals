@@ -139,4 +139,5 @@ public class TargetEspRenderer {
             vc.addVertex(mat, (float)(Math.cos(a1)*r), 0, (float)(Math.sin(a1)*r)).setColor(ModuleManager.secondaryColor.getRed(), ModuleManager.secondaryColor.getGreen(), ModuleManager.secondaryColor.getBlue(), 255).setNormal(0, 1, 0);
             vc.addVertex(mat, (float)(Math.cos(a2)*r), 0, (float)(Math.sin(a2)*r)).setColor(ModuleManager.primaryColor.getRed(), ModuleManager.primaryColor.getGreen(), ModuleManager.primaryColor.getBlue(), 255).setNormal(0, 1, 0);
         }
-        m.popPose();
+        m.popPose();}
+}''')
