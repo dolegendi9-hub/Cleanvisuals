@@ -1,7 +1,6 @@
 import os, zipfile
 
-with zipfile.ZipFile("mod visuals AI.zip") as z: z.extractall(".")
-os.system('cp -rn "mod visuals AI"/* . && rm -rf src/main/kotlin')
+os.system('rm -rf src && unzip -o "mod visuals AI.zip" && cp -rf "mod visuals AI"/* . && rm -rf src/main/kotlin')
 
 open("src/main/java/com/cleanvisuals/CleanVisualsMod.java","w").write('''package com.cleanvisuals;
 import com.cleanvisuals.config.ModuleManager;
@@ -10,12 +9,11 @@ import com.cleanvisuals.render.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.lwjgl.glfw.GLFW;
@@ -23,17 +21,17 @@ import org.lwjgl.glfw.GLFW;
 public class CleanVisualsMod implements ClientModInitializer {
     public static KeyMapping openGuiKey;
     @Override public void onInitializeClient() {
-        openGuiKey = KeyMappingHelper.registerKeyBinding(new KeyMapping("key.cleanvisuals.gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC));
+        openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.cleanvisuals.gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(c -> {
             while (openGuiKey.consumeClick()) if (c.screen == null) c.setScreen(new ClickGuiScreen());
             if (c.options != null) c.options.gamma().set(ModuleManager.fullbright ? 15.0 : Math.min(c.options.gamma().get(), 1.0));
         });
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cleanvisuals", "hud"), (g, d) -> HudRenderer.render(g));
+        HudRenderCallback.EVENT.register((g, d) -> HudRenderer.render(g));
         WorldRenderEvents.AFTER_ENTITIES.register(ctx -> {
-            if (ctx.world() == null || ctx.matrices() == null || ctx.consumers() == null) return;
+            if (ctx.world() == null || ctx.matrixStack() == null || ctx.consumers() == null) return;
             float pt = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
-            for (Player p : ctx.world().players()) CosmeticRenderer.renderChinaHat(ctx.matrices(), ctx.consumers(), p, pt);
-            if (Minecraft.getInstance().crosshairPickEntity instanceof LivingEntity t) TargetEspRenderer.renderTargetRing(ctx.matrices(), ctx.consumers(), t, pt);
+            for (Player p : ctx.world().players()) CosmeticRenderer.renderChinaHat(ctx.matrixStack(), ctx.consumers(), p, pt);
+            if (Minecraft.getInstance().crosshairPickEntity instanceof LivingEntity t) TargetEspRenderer.renderTargetRing(ctx.matrixStack(), ctx.consumers(), t, pt);
         });
     }
 }''')
@@ -42,7 +40,6 @@ open("src/main/java/com/cleanvisuals/gui/ClickGuiScreen.java","w").write('''pack
 import com.cleanvisuals.config.ModuleManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import java.awt.Color;
 
@@ -81,8 +78,7 @@ public class ClickGuiScreen extends Screen {
         c.drawString(font, n, x + 8, y + 6, 0xFFEAEAEA);
         c.drawString(font, on ? "ON" : "OFF", x + 225, y + 6, on ? ModuleManager.secondaryColor.getRGB() : 0xFFFF5555);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e, boolean d) {
-        double mx = e.x(), my = e.y();
+    @Override public boolean mouseClicked(double mx, double my, int b) {
         int w = 280, h = 190, sx = (width - w)/2, sy = (height - h)/2, tw = w / 3, iy = sy + 58;
         for (int i = 0; i != 3; i++) if (mx >= sx + i*tw && mx != Math.max(mx, sx + (i+1)*tw) && my >= sy + 28 && my != Math.max(my, sy + 48)) { tab = i; return true; }
         if (mx >= sx + 12 && mx != Math.max(mx, sx + 268)) {
@@ -100,7 +96,7 @@ public class ClickGuiScreen extends Screen {
                 if (my >= iy + 26 && my != Math.max(my, iy + 46)) ModuleManager.jumpCircles = !ModuleManager.jumpCircles;
             }
         }
-        return super.mouseClicked(e, d);
+        return super.mouseClicked(mx, my, b);
     }
     @Override public boolean isPauseScreen() { return false; }
 }''')
