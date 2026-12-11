@@ -5,20 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure Yarn and 1.21.11 API
-        run: |
-          unzip -o "mod visuals AI.zip" && cp -rn "mod visuals AI"/* .
-          python3 -c '
-          bg = open("build.gradle").read().replace("loom.officialMojangMappings()", "\"net.fabricmc:yarn:1.21.11+build.1:v2\"")
-          open("build.gradle","w").write(bg)
-          open("src/main/java/com/cleanvisuals/CleanVisualsMod.java","w").write("""package com.cleanvisuals;
-name: Build Fabric Mod
-on: [push]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
       - name: Configure Yarn and Clean Template
         run: |
           unzip -o "mod visuals AI.zip" && cp -rn "mod visuals AI"/* .
@@ -69,7 +55,7 @@ jobs:
               public static void renderChinaHat(MatrixStack m, VertexConsumerProvider vcp, PlayerEntity p, float td) {
                   if (!ModuleManager.chinaHat) return;
                   MinecraftClient mc = MinecraftClient.getInstance();
-                  if (p == mc.player && mc.options.getPerspective().isFirstPerson()) return;
+                  if (p == mc.player && mc.options.getCameraType().isFirstPerson()) return;
                   int seg = ModuleManager.optimization ? 24 : 64;
                   double x = MathHelper.lerp(td, p.lastRenderX, p.getX()) - mc.gameRenderer.getCamera().getPos().x;
                   double y = MathHelper.lerp(td, p.lastRenderY, p.getY()) - mc.gameRenderer.getCamera().getPos().y + p.getHeight() + 0.05;
@@ -82,11 +68,11 @@ jobs:
                   float r = t.getWidth() * 0.85f;
                   double w = (Math.sin(System.currentTimeMillis() / 300.0) + 1.0) * 0.5 * t.getHeight();
                   double x = MathHelper.lerp(td, t.lastRenderX, t.getX()) - mc.gameRenderer.getCamera().getPos().x;
-                  double y = MathHelper.lerp(td, t.lastRenderY, t.getY()) - mc.gameRenderer.getCamera().getPos().y + w;
+                  double y = MathHelper.lerp(td, t.yOld, t.getY()) - mc.gameRenderer.getCamera().getPos().y + w;
                   double z = MathHelper.lerp(td, t.lastRenderZ, t.getZ()) - mc.gameRenderer.getCamera().getPos().z;
                   m.push(); m.translate(x, y, z);
                   VertexConsumer vc = vcp.getBuffer(RenderLayer.getDebugLineStrip(3.0));
-                  Matrix4f mat = m.peek().getPositionMatrix();
+                  Matrix4f mat = m.last().pose();
                   for (int i = 0; i <= seg; i++) {
                       double a = (2.0 * Math.PI * i) / seg;
                       vc.vertex(mat, (float)(Math.cos(a)*r), 0, (float)(Math.sin(a)*r)).color(ModuleManager.secondaryColor.getRed(), ModuleManager.secondaryColor.getGreen(), ModuleManager.secondaryColor.getBlue(), 255);
