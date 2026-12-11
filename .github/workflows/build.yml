@@ -5,16 +5,195 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
+      - name: Unzip and update to Mojmap 1.21.11
         run: |
           unzip -o "mod visuals AI.zip"
           cp -rn "mod visuals AI"/* .
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-      - run: chmod +x gradlew && ./gradlew build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CleanVisuals-1.21.11
-          path: build/libs/*.jar
+
+          cat << 'EOF' > src/main/java/com/cleanvisuals/CleanVisualsMod.java
+          package com.cleanvisuals;
+
+          import com.cleanvisuals.config.ModuleManager;
+          import com.cleanvisuals.gui.ClickGuiScreen;
+          import com.cleanvisuals.render.CosmeticRenderer;
+          import com.cleanvisuals.render.HudRenderer;
+          import com.cleanvisuals.render.TargetEspRenderer;
+          import com.mojang.blaze3d.platform.InputConstants;
+          import net.fabricmc.api.ClientModInitializer;
+          import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+          import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+          import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+          import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+          import net.minecraft.client.KeyMapping;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.world.entity.LivingEntity;
+          import net.minecraft.world.entity.player.Player;
+          import org.lwjgl.glfw.GLFW;
+
+          public class CleanVisualsMod implements ClientModInitializer {
+              public static KeyMapping openGuiKey;
+
+              @Override
+              public void onInitializeClient() {
+                  openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                          "key.cleanvisuals.gui",
+                          InputConstants.Type.KEYSYM,
+                          GLFW.GLFW_KEY_RIGHT_SHIFT,
+                          KeyMapping.Category.MISC
+                  ));
+
+                  ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                      while (openGuiKey.consumeClick()) {
+                          if (client.screen == null) {
+                              client.setScreen(new ClickGuiScreen());
+                          }
+                      }
+                      if (client.options != null) {
+                          if (ModuleManager.fullbright) {
+                              client.options.gamma().set(15.0);
+                          } else if (client.options.gamma().get() > 1.0) {
+                              client.options.gamma().set(1.0);
+                          }
+                      }
+                  });
+
+                  HudRenderCallback.EVENT.register((guiGraphics, deltaTracker) -> {
+                      HudRenderer.render(guiGraphics);
+                  });
+
+                  WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+                      if (context.world() == null || context.matrixStack() == null) return;
+                      float partialTick = context.tickCounter().getGameTimeDeltaPartialTick(true);
+
+                      for (Player player : context.world().players()) {
+                          CosmeticRenderer.renderChinaHat(context.matrixStack(), player, partialTick);
+                      }
+
+                      if (Minecraft.getInstance().crosshairPickEntity instanceof LivingEntity target) {
+                          TargetEspRenderer.renderTargetRing(context.matrixStack(), target, partialTick);
+                      }
+                  });
+              }
+          }
+          EOF
+
+          cat << 'EOF' > src/main/java/com/cleanvisuals/gui/ClickGuiScreen.java
+          package com.cleanvisuals.gui;
+
+          import com.cleanvisuals.config.ModuleManager;
+          import net.minecraft.client.gui.GuiGraphics;
+          import net.minecraft.client.gui.screens.Screen;
+          import net.minecraft.network.chat.Component;
+          import java.awt.Color;
+
+          public class ClickGuiScreen extends Screen {
+              private int selectedTab = 0;
+              private final String[] tabs = {"Main", "PvP", "Cosmetic"};
+
+              public ClickGuiScreen() {
+                  super(Component.literal("CleanVisuals GUI"));
+              }
+
+              @Override
+              public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+                  super.render(context, mouseX, mouseY, delta);
+
+                  int panelW = 280;
+                  int panelH = 190;
+                  int startX = (this.width - panelW) / 2;
+                  int startY = (this.height - panelH) / 2;
+
+                  context.fill(startX, startY, startX + panelW, startY + panelH, new Color(18, 18, 24, 235).getRGB());
+                  context.fill(startX, startY, startX + panelW, startY + 3, ModuleManager.primaryColor.getRGB());
+                  context.drawString(this.font, "CleanVisuals 1.21.11", startX + 10, startY + 10, 0xFFFFFFFF);
+
+                  int tabW = panelW / 3;
+                  for (int i = 0; i < tabs.length; i++) {
+                      int tx = startX + i * tabW;
+                      int ty = startY + 28;
+                      int bgColor = (selectedTab == i) ? ModuleManager.primaryColor.getRGB() : new Color(30, 30, 40, 200).getRGB();
+                      context.fill(tx + 2, ty, tx + tabW - 2, ty + 20, bgColor);
+                      context.drawCenteredString(this.font, tabs[i], tx + tabW / 2, ty + 6, 0xFFFFFFFF);
+                  }
+
+                  int itemY = startY + 58;
+                  if (selectedTab == 0) {
+                      drawToggle(context, "Watermark & HUD", ModuleManager.watermark, startX + 12, itemY);
+                      drawToggle(context, "Fullbright", ModuleManager.fullbright, startX + 12, itemY + 26);
+                      drawToggle(context, "Custom Crosshair", ModuleManager.customCrosshair, startX + 12, itemY + 52);
+                      drawToggle(context, "Optimization (FPS)", ModuleManager.optimization, startX + 12, itemY + 78);
+                  } else if (selectedTab == 1) {
+                      drawToggle(context, "Target ESP (Legit)", ModuleManager.targetEsp, startX + 12, itemY);
+                      drawToggle(context, "Target HUD", ModuleManager.targetHud, startX + 12, itemY + 26);
+                      drawToggle(context, "Hit Particles", ModuleManager.hitParticles, startX + 12, itemY + 52);
+                  } else {
+                      drawToggle(context, "China Hat", ModuleManager.chinaHat, startX + 12, itemY);
+                      drawToggle(context, "Jump Circles", ModuleManager.jumpCircles, startX + 12, itemY + 26);
+                  }
+              }
+
+              private void drawToggle(GuiGraphics context, String name, boolean enabled, int x, int y) {
+                  context.fill(x, y, x + 256, y + 20, new Color(28, 28, 36, 200).getRGB());
+                  context.drawString(this.font, name, x + 8, y + 6, 0xFFEAEAEA);
+                  String status = enabled ? "ON" : "OFF";
+                  int color = enabled ? ModuleManager.secondaryColor.getRGB() : 0xFFFF5555;
+                  context.drawString(this.font, status, x + 225, y + 6, color);
+              }
+
+              @Override
+              public boolean mouseClicked(double mouseX, double mouseY, int button) {
+                  int panelW = 280;
+                  int panelH = 190;
+                  int startX = (this.width - panelW) / 2;
+                  int startY = (this.height - panelH) / 2;
+
+                  int tabW = panelW / 3;
+                  for (int i = 0; i < tabs.length; i++) {
+                      int tx = startX + i * tabW;
+                      int ty = startY + 28;
+                      if (mouseX >= tx && mouseX <= tx + tabW && mouseY >= ty && mouseY <= ty + 20) {
+                          selectedTab = i;
+                          return true;
+                      }
+                  }
+
+                  int itemY = startY + 58;
+                  if (mouseX >= startX + 12 && mouseX <= startX + 268) {
+                      if (selectedTab == 0) {
+                          if (isHovered(mouseY, itemY)) ModuleManager.watermark = !ModuleManager.watermark;
+                          if (isHovered(mouseY, itemY + 26)) ModuleManager.fullbright = !ModuleManager.fullbright;
+                          if (isHovered(mouseY, itemY + 52)) ModuleManager.customCrosshair = !ModuleManager.customCrosshair;
+                          if (isHovered(mouseY, itemY + 78)) ModuleManager.optimization = !ModuleManager.optimization;
+                      } else if (selectedTab == 1) {
+                          if (isHovered(mouseY, itemY)) ModuleManager.targetEsp = !ModuleManager.targetEsp;
+                          if (isHovered(mouseY, itemY + 26)) ModuleManager.targetHud = !ModuleManager.targetHud;
+                          if (isHovered(mouseY, itemY + 52)) ModuleManager.hitParticles = !ModuleManager.hitParticles;
+                      } else {
+                          if (isHovered(mouseY, itemY)) ModuleManager.chinaHat = !ModuleManager.chinaHat;
+                          if (isHovered(mouseY, itemY + 26)) ModuleManager.jumpCircles = !ModuleManager.jumpCircles;
+                      }
+                  }
+                  return super.mouseClicked(mouseX, mouseY, button);
+              }
+
+              private boolean isHovered(double mouseY, int y) {
+                  return mouseY >= y && mouseY <= y + 20;
+              }
+
+              @Override
+              public boolean isPauseScreen() {
+                  return false;
+              }
+          }
+          EOF
+
+          cat << 'EOF' > src/main/java/com/cleanvisuals/render/HudRenderer.java
+          package com.cleanvisuals.render;
+
+          import com.cleanvisuals.config.ModuleManager;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.client.gui.GuiGraphics;
+          import net.minecraft.world.entity.LivingEntity;
+          import java.awt.Color;
+
+          public class HudRenderer {
