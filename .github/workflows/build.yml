@@ -1,0 +1,20 @@
+name: Build Fabric Mod
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          unzip -o "mod visuals AI.zip"
+          cp -rn "mod visuals AI"/* .
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - run: chmod +x gradlew && ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CleanVisuals-1.21.11
+          path: build/libs/*.jar
