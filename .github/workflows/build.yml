@@ -5,19 +5,80 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Mojmap
+      - name: Configure Yarn and 1.21.11 API
         run: |
           unzip -o "mod visuals AI.zip" && cp -rn "mod visuals AI"/* .
           python3 -c '
-          import glob, re
-          for f in glob.glob("src/main/java/com/cleanvisuals/**/*.java", recursive=True):
-              s = open(f).read()
-              for a,b in [("net.minecraft.world.World","net.minecraft.world.level.Level"),("net.minecraft.entity.player.PlayerEntity","net.minecraft.world.entity.player.Player"),("net.minecraft.entity.LivingEntity","net.minecraft.world.entity.LivingEntity"),("net.minecraft.client.MinecraftClient","net.minecraft.client.Minecraft"),("net.minecraft.client.gui.DrawContext","net.minecraft.client.gui.GuiGraphics"),("net.minecraft.client.gui.screen.Screen","net.minecraft.client.gui.screens.Screen"),("net.minecraft.text.Text","net.minecraft.network.chat.Component"),("net.minecraft.client.option.KeyBinding","net.minecraft.client.KeyMapping"),("net.minecraft.client.util.InputUtil","com.mojang.blaze3d.platform.InputConstants"),("net.minecraft.util.math.MathHelper","net.minecraft.util.Mth"),("net.minecraft.client.util.math.MatrixStack","com.mojang.blaze3d.vertex.PoseStack"),("net.minecraft.client.render.*","com.mojang.blaze3d.vertex.*"),("MinecraftClient","Minecraft"),("DrawContext","GuiGraphics"),("Text.literal","Component.literal"),("this.textRenderer","this.font"),("mc.textRenderer","mc.font"),("drawTextWithShadow","drawString"),("drawCenteredTextWithShadow","drawCenteredString"),("shouldPause","isPauseScreen"),("KeyBinding","KeyMapping"),("InputUtil","InputConstants"),("GLFW.GLFW_KEY_RIGHT_SHIFT, \"category.cleanvisuals\"","GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC"),("openGuiKey.wasPressed()","openGuiKey.consumeClick()"),("client.currentScreen","client.screen"),("getGamma().setValue","gamma().set"),("getGamma().getValue()","gamma().get()"),("getTickDelta(true)","getGameTimeDeltaPartialTick(true)"),("getPlayers()","players()"),("targetedEntity","crosshairPickEntity"),("hudHidden","hideGui"),("getCurrentFps()","getFps()"),("getPerspective()","getCameraType()"),("getScaledWidth()","getGuiScaledWidth()"),("getScaledHeight()","getGuiScaledHeight()"),("MathHelper","Mth"),("lastRenderX","xOld"),("lastRenderY","yOld"),("lastRenderZ","zOld"),("getCamera().getPos()","getMainCamera().position()"),("getHeight()","getBbHeight()"),("getWidth()","getBbWidth()"),("canSee","hasLineOfSight"),("MatrixStack","PoseStack"),("matrices.push()","matrices.pushPose()"),("matrices.pop()","matrices.popPose()"),("matrices.peek().getPositionMatrix()","matrices.last().pose()"),("VertexFormat.DrawMode","VertexFormat.Mode"),("VertexFormats","DefaultVertexFormat"),("Tessellator","Tesselator"),(".vertex(",".addVertex("),(".color(",".setColor("),("BufferRenderer.drawWithGlobalProgram(buffer.end())","BufferUploader.drawWithShader(buffer.buildOrThrow())")]:
-                  s = s.replace(a, b)
-              s = re.sub(r"RenderSystem\.\w+\(\);\s*", "", s)
-              s = s.replace("this.renderBackground(context, mouseX, mouseY, delta);", "super.render(context, mouseX, mouseY, delta);")
-              s = re.sub(r"\n\s*super\.render\(context, mouseX, mouseY, delta\);\s*\n\s*\}", "\n    }", s)
-              open(f,"w").write(s)
+          bg = open("build.gradle").read().replace("loom.officialMojangMappings()", "\"net.fabricmc:yarn:1.21.11+build.1:v2\"")
+          open("build.gradle","w").write(bg)
+          open("src/main/java/com/cleanvisuals/CleanVisualsMod.java","w").write("""package com.cleanvisuals;
+          import com.cleanvisuals.config.ModuleManager;
+          import com.cleanvisuals.gui.ClickGuiScreen;
+          import com.cleanvisuals.render.*;
+          import net.fabricmc.api.ClientModInitializer;
+          import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+          import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+          import net.fabricmc.fabric.api.client.rendering.v1.*;
+          import net.minecraft.client.MinecraftClient;
+          import net.minecraft.client.option.KeyBinding;
+          import net.minecraft.client.util.InputUtil;
+          import net.minecraft.entity.LivingEntity;
+          import net.minecraft.entity.player.PlayerEntity;
+          import org.lwjgl.glfw.GLFW;
+          public class CleanVisualsMod implements ClientModInitializer {
+              public static KeyBinding openGuiKey;
+              @Override public void onInitializeClient() {
+                  openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.cleanvisuals.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
+                  ClientTickEvents.END_CLIENT_TICK.register(c -> {
+                      while (openGuiKey.wasPressed()) if (c.currentScreen == null) c.setScreen(new ClickGuiScreen());
+                      if (c.options != null) c.options.getGamma().setValue(ModuleManager.fullbright ? 15.0 : Math.min(c.options.getGamma().getValue(), 1.0));
+                  });
+                  HudRenderCallback.EVENT.register((ctx, tc) -> HudRenderer.render(ctx));
+                  WorldRenderEvents.AFTER_ENTITIES.register(ctx -> {
+                      if (ctx.world() == null || ctx.matrixStack() == null || ctx.consumers() == null) return;
+                      float td = ctx.tickCounter().getTickDelta(true);
+                      for (PlayerEntity p : ctx.world().getPlayers()) CosmeticRenderer.renderChinaHat(ctx.matrixStack(), ctx.consumers(), p, td);
+                      if (MinecraftClient.getInstance().targetedEntity instanceof LivingEntity t) TargetEspRenderer.renderTargetRing(ctx.matrixStack(), ctx.consumers(), t, td);
+                  });
+              }
+          }""")
+          open("src/main/java/com/cleanvisuals/render/CosmeticRenderer.java","w").write("""package com.cleanvisuals.render;
+          import com.cleanvisuals.config.ModuleManager;
+          import net.minecraft.client.MinecraftClient;
+          import net.minecraft.client.render.*;
+          import net.minecraft.client.util.math.MatrixStack;
+          import net.minecraft.entity.player.PlayerEntity;
+          import net.minecraft.util.math.MathHelper;
+          import org.joml.Matrix4f;
+          public class CosmeticRenderer {
+              public static void renderChinaHat(MatrixStack m, VertexConsumerProvider vcp, PlayerEntity p, float td) {
+                  if (!ModuleManager.chinaHat) return;
+                  MinecraftClient mc = MinecraftClient.getInstance();
+                  if (p == mc.player && mc.options.getPerspective().isFirstPerson()) return;
+                  int seg = ModuleManager.optimization ? 24 : 64;
+                  double x = MathHelper.lerp(td, p.lastRenderX, p.getX()) - mc.gameRenderer.getCamera().getPos().x;
+                  double y = MathHelper.lerp(td, p.lastRenderY, p.getY()) - mc.gameRenderer.getCamera().getPos().y + p.getHeight() + 0.05;
+                  double z = MathHelper.lerp(td, p.lastRenderZ, p.getZ()) - mc.gameRenderer.getCamera().getPos().z;
+                  m.push(); m.translate(x, y, z);
+                  VertexConsumer vc = vcp.getBuffer(RenderLayer.getDebugLineStrip(2.0));
+                  Matrix4f mat = m.peek().getPositionMatrix();
+                  for (int i = 0; i  4.5f || !mc.player.canSee(t)) return;
+                  int seg = ModuleManager.optimization ? 32 : 72;
+                  float r = t.getWidth() * 0.85f;
+                  double w = (Math.sin(System.currentTimeMillis() / 300.0) + 1.0) * 0.5 * t.getHeight();
+                  double x = MathHelper.lerp(td, t.lastRenderX, t.getX()) - mc.gameRenderer.getCamera().getPos().x;
+                  double y = MathHelper.lerp(td, t.lastRenderY, t.getY()) - mc.gameRenderer.getCamera().getPos().y + w;
+                  double z = MathHelper.lerp(td, t.lastRenderZ, t.getZ()) - mc.gameRenderer.getCamera().getPos().z;
+                  m.push(); m.translate(x, y, z);
+                  VertexConsumer vc = vcp.getBuffer(RenderLayer.getDebugLineStrip(3.0));
+                  Matrix4f mat = m.peek().getPositionMatrix();
+                  for (int i = 0; i <= seg; i++) {
+                      double a = (2.0 * Math.PI * i) / seg;
+                      vc.vertex(mat, (float)(Math.cos(a)*r), 0, (float)(Math.sin(a)*r)).color(ModuleManager.secondaryColor.getRed(), ModuleManager.secondaryColor.getGreen(), ModuleManager.secondaryColor.getBlue(), 255);
+                  }
+                  m.pop();
+              }
+          }""")
           '
       - uses: actions/setup-java@v4
         with:
