@@ -12,6 +12,21 @@ jobs:
           bg = open("build.gradle").read().replace("loom.officialMojangMappings()", "\"net.fabricmc:yarn:1.21.11+build.1:v2\"")
           open("build.gradle","w").write(bg)
           open("src/main/java/com/cleanvisuals/CleanVisualsMod.java","w").write("""package com.cleanvisuals;
+name: Build Fabric Mod
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Yarn and Clean Template
+        run: |
+          unzip -o "mod visuals AI.zip" && cp -rn "mod visuals AI"/* .
+          rm -rf src/main/kotlin
+          python3 -c '
+          bg = open("build.gradle").read().replace("loom.officialMojangMappings()", "\"net.fabricmc:yarn:1.21.11+build.1:v2\"")
+          open("build.gradle","w").write(bg)
+          open("src/main/java/com/cleanvisuals/CleanVisualsMod.java","w").write("""package com.cleanvisuals;
           import com.cleanvisuals.config.ModuleManager;
           import com.cleanvisuals.gui.ClickGuiScreen;
           import com.cleanvisuals.render.*;
