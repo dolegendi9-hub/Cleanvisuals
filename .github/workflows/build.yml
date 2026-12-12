@@ -196,7 +196,7 @@ jobs:
                 return false;
         }        
         }        
-EOF
+        EOF
 cat << 'EOF' > src/main/java/com/cleanvisuals/render/CosmeticRenderer.java
 package com.cleanvisuals.render;
 import com.cleanvisuals.config.ModuleManager;
