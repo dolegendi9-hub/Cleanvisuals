@@ -194,8 +194,8 @@ jobs:
             @Override
             public boolean shouldPause() {
                 return false;
-}        
-}        
+        }        
+        }        
 EOF
 cat << 'EOF' > src/main/java/com/cleanvisuals/render/CosmeticRenderer.java
 package com.cleanvisuals.render;
