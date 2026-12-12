@@ -13,7 +13,7 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Unpack ZIP
-      run: unzip -o ready.zip
+      run: unzip -o "mod visuals AI.zip"
 
     - name: Set up JDK 25
       uses: actions/setup-java@v4
