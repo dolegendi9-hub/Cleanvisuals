@@ -11,13 +11,18 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-      - name: распаковать и собрать
+      - name: распаковать и найти проект
         run: |
           unzip -q "visuals claude.zip" -d unpacked
-          cd "unpacked/mod visuals AI"
+          PROJ=$(dirname "$(find unpacked -name build.gradle | head -1)")
+          echo "PROJ=$PROJ" >> $GITHUB_ENV
+          echo "Проект найден в: $PROJ"
+      - name: собрать
+        working-directory: ${{ env.PROJ }}
+        run: |
           chmod +x gradlew
           ./gradlew build
       - uses: actions/upload-artifact@v4
         with:
           name: jar
-          path: "unpacked/mod visuals AI/build/libs/"
+          path: ${{ env.PROJ }}/build/libs/
