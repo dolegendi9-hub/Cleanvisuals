@@ -12,11 +12,8 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Unpack ZIP if present
-      run: |
-        if ls *.zip 1> /dev/null 2>&1; then
-          unzip -o "*.zip"
-        fi
+    - name: Unpack ZIP
+      run: unzip -o ready.zip
 
     - name: Set up JDK 25
       uses: actions/setup-java@v4
@@ -24,181 +21,13 @@ jobs:
         java-version: '25'
         distribution: 'temurin'
 
-    - name: Write clean Java sources and configure Gradle
+    - name: Configure Gradle
       working-directory: "mod visuals AI"
       run: |
         rm -rf src/client src/main/kotlin
         grep -q "yarn_mappings" gradle.properties || echo "yarn_mappings=1.21.11+build.1" >> gradle.properties
         sed -i '/^loom {/,/^}/d' build.gradle
         sed -i 's/mappings loom.officialMojangMappings()/mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"/' build.gradle
-
-        cat << 'EOF' > src/main/java/com/cleanvisuals/CleanVisualsMod.java
-        package com.cleanvisuals;
-        import com.cleanvisuals.config.ModuleManager;
-        import com.cleanvisuals.gui.ClickGuiScreen;
-        import com.cleanvisuals.render.CosmeticRenderer;
-        import com.cleanvisuals.render.HudRenderer;
-        import com.cleanvisuals.render.TargetEspRenderer;
-        import net.fabricmc.api.ClientModInitializer;
-        import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-        import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-        import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-        import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-        import net.minecraft.client.MinecraftClient;
-        import net.minecraft.client.option.KeyBinding;
-        import net.minecraft.client.util.InputUtil;
-        import net.minecraft.entity.LivingEntity;
-        import net.minecraft.entity.player.PlayerEntity;
-        import net.minecraft.util.Identifier;
-        import org.lwjgl.glfw.GLFW;
-
-        public class CleanVisualsMod implements ClientModInitializer {
-            public static KeyBinding openGuiKey;
-            public static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of("cleanvisuals", "main"));
-
-            @Override
-            public void onInitializeClient() {
-                openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                        "key.cleanvisuals.gui",
-                        InputUtil.Type.KEYSYM,
-                        GLFW.GLFW_KEY_RIGHT_SHIFT,
-                        CATEGORY
-                ));
-
-                ClientTickEvents.END_CLIENT_TICK.register(client -> {
-                    if (openGuiKey.wasPressed() && client.currentScreen == null) {
-                        client.setScreen(new ClickGuiScreen());
-                    }
-                    if (client.options != null) {
-                        if (ModuleManager.fullbright) {
-                            client.options.getGamma().setValue(15.0);
-                        } else if (client.options.getGamma().getValue() > 1.0) {
-                            client.options.getGamma().setValue(1.0);
-                        }
-                    }
-                });
-
-                HudRenderCallback.EVENT.register((drawContext, tickCounter) -> HudRenderer.render(drawContext));
-
-                WorldRenderEvents.AFTER_ENTITIES.register(context -> {
-                    MinecraftClient mc = MinecraftClient.getInstance();
-                    if (mc.world == null || context.matrices() == null || context.consumers() == null) return;
-                    float tickDelta = mc.getRenderTickCounter().getTickProgress(true);
-                    for (PlayerEntity player : mc.world.getPlayers()) {
-                        CosmeticRenderer.renderChinaHat(context.matrices(), context.consumers(), player, tickDelta);
-                    }
-                    if (mc.targetedEntity instanceof LivingEntity target) {
-                        TargetEspRenderer.renderTargetRing(context.matrices(), context.consumers(), target, tickDelta);
-                    }
-                });
-            }
-        }
-        EOF
-
-        cat << 'EOF' > src/main/java/com/cleanvisuals/gui/ClickGuiScreen.java
-        package com.cleanvisuals.gui;
-        import com.cleanvisuals.config.ModuleManager;
-        import net.minecraft.client.gui.Click;
-        import net.minecraft.client.gui.DrawContext;
-        import net.minecraft.client.gui.screen.Screen;
-        import net.minecraft.text.Text;
-        import java.awt.Color;
-
-        public class ClickGuiScreen extends Screen {
-            private int selectedTab = 0;
-            private final String[] tabs = {"Main", "PVP", "Cosmetic"};
-
-            public ClickGuiScreen() {
-                super(Text.literal("CleanVisuals GUI"));
-            }
-
-            @Override
-            public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-                this.renderBackground(context, mouseX, mouseY, delta);
-                int panelW = 280, panelH = 190;
-                int startX = (this.width - panelW) / 2, startY = (this.height - panelH) / 2;
-
-                context.fill(startX, startY, startX + panelW, startY + panelH, new Color(18, 18, 24, 235).getRGB());
-                context.fill(startX, startY, startX + panelW, startY + 3, ModuleManager.primaryColor.getRGB());
-                context.drawTextWithShadow(this.textRenderer, "CleanVisuals 1.21.11", startX + 12, startY + 10, 0xFFFFFF);
-
-                int tabW = panelW / 3;
-                for (int i = 0; i < tabs.length; i++) {
-                    int tx = startX + i * tabW, ty = startY + 28;
-                    int bgColor = (selectedTab == i) ? ModuleManager.primaryColor.getRGB() : new Color(30, 30, 40, 200).getRGB();
-                    context.fill(tx, ty, tx + tabW, ty + 20, bgColor);
-                    context.drawCenteredTextWithShadow(this.textRenderer, tabs[i], tx + tabW / 2, ty + 6, 0xFFFFFF);
-                }
-
-                int itemY = startY + 58;
-                if (selectedTab == 0) {
-                    drawToggle(context, "Watermark & HUD", ModuleManager.watermark, startX + 12, itemY);
-                    drawToggle(context, "Fullbright (Яркость)", ModuleManager.fullbright, startX + 12, itemY + 26);
-                    drawToggle(context, "Custom Crosshair", ModuleManager.customCrosshair, startX + 12, itemY + 52);
-                    drawToggle(context, "Optimization (Буст FPS)", ModuleManager.optimization, startX + 12, itemY + 78);
-                } else if (selectedTab == 1) {
-                    drawToggle(context, "Target ESP (Честный)", ModuleManager.targetEsp, startX + 12, itemY);
-                    drawToggle(context, "Target HUD", ModuleManager.targetHud, startX + 12, itemY + 26);
-                    drawToggle(context, "Hit Particles", ModuleManager.hitParticles, startX + 12, itemY + 52);
-                } else {
-                    drawToggle(context, "China Hat (Шляпа)", ModuleManager.chinaHat, startX + 12, itemY);
-                    drawToggle(context, "Jump Circles", ModuleManager.jumpCircles, startX + 12, itemY + 26);
-                }
-                super.render(context, mouseX, mouseY, delta);
-            }
-
-            private void drawToggle(DrawContext context, String name, boolean enabled, int x, int y) {
-                context.fill(x, y, x + 256, y + 20, new Color(28, 28, 38, 200).getRGB());
-                context.drawTextWithShadow(this.textRenderer, name, x + 6, y + 6, 0xE0E0E0);
-                context.drawTextWithShadow(this.textRenderer, enabled ? "ON" : "OFF", x + 225, y + 6, enabled ? ModuleManager.secondaryColor.getRGB() : 0xFF5555);
-            }
-
-            @Override
-            public boolean mouseClicked(Click click, boolean doubled) {
-                double mouseX = click.x(), mouseY = click.y();
-                int panelW = 280, panelH = 190;
-                int startX = (this.width - panelW) / 2, startY = (this.height - panelH) / 2;
-
-                int tabW = panelW / 3;
-                for (int i = 0; i < tabs.length; i++) {
-                    int tx = startX + i * tabW, ty = startY + 28;
-                    if (mouseX >= tx && mouseX <= tx + tabW && mouseY >= ty && mouseY <= ty + 20) {
-                        selectedTab = i;
-                        return true;
-                    }
-                }
-
-                int itemY = startY + 58;
-                if (mouseX >= startX + 12 && mouseX <= startX + 268) {
-                    if (selectedTab == 0) {
-                        if (isHovered(mouseY, itemY)) ModuleManager.watermark = !ModuleManager.watermark;
-                        if (isHovered(mouseY, itemY + 26)) ModuleManager.fullbright = !ModuleManager.fullbright;
-                        if (isHovered(mouseY, itemY + 52)) ModuleManager.customCrosshair = !ModuleManager.customCrosshair;
-                        if (isHovered(mouseY, itemY + 78)) ModuleManager.optimization = !ModuleManager.optimization;
-                    } else if (selectedTab == 1) {
-                        if (isHovered(mouseY, itemY)) ModuleManager.targetEsp = !ModuleManager.targetEsp;
-                        if (isHovered(mouseY, itemY + 26)) ModuleManager.targetHud = !ModuleManager.targetHud;
-                        if (isHovered(mouseY, itemY + 52)) ModuleManager.hitParticles = !ModuleManager.hitParticles;
-                    } else {
-                        if (isHovered(mouseY, itemY)) ModuleManager.chinaHat = !ModuleManager.chinaHat;
-                        if (isHovered(mouseY, itemY + 26)) ModuleManager.jumpCircles = !ModuleManager.jumpCircles;
-                    }
-                }
-                return super.mouseClicked(click, doubled);
-            }
-
-            private boolean isHovered(double mouseY, int y) {
-                return mouseY >= y && mouseY <= y + 20;
-            }
-
-            @Override
-            public boolean shouldPause() {
-                return false;
-        }        
-        }        
-        EOF
-        open("src/main/java/com/cleanvisuals/render/CosmeticRenderer.java", "w").write("package com.cleanvisuals.render;\nimport com.cleanvisuals.config.ModuleManager;\nimport net.minecraft.client.MinecraftClient;\nimport net.minecraft.client.render.*;\nimport net.minecraft.client.util.math.MatrixStack;\nimport net.minecraft.entity.player.PlayerEntity;\nimport net.minecraft.util.math.*;\nimport org.joml.Matrix4f;\npublic class CosmeticRenderer {\npublic static void renderChinaHat(MatrixStack matrices, VertexConsumerProvider consumers, PlayerEntity player, float tickDelta) {\nif (!ModuleManager.chinaHat) return;\nMinecraftClient mc = MinecraftClient.getInstance();\nif (player == mc.player && mc.options.getPerspective().isFirstPerson()) return;\nint segments = ModuleManager.optimization ? 34 : 64;\nVec3d camPos = mc.gameRenderer.getCamera().getCameraPos();\ndouble x = MathHelper.lerp(tickDelta, player.lastRenderX, player.getX()) - camPos.x;\ndouble y = MathHelper.lerp(tickDelta, player.lastRenderY, player.getY()) - camPos.y + player.getHeight() - 0.05;\ndouble z = MathHelper.lerp(tickDelta, player.lastRenderZ, player.getZ()) - camPos.z;\nmatrices.push(); matrices.translate(x, y, z);\nVertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugFilledBox());\nMatrix4f m = matrices.peek().getPositionMatrix();\nint r1 = ModuleManager.primaryColor.getRed(), g1 = ModuleManager.primaryColor.getGreen(), b1 = ModuleManager.primaryColor.getBlue();\nint r2 = ModuleManager.secondaryColor.getRed(), g2 = ModuleManager.secondaryColor.getGreen(), b2 = ModuleManager.secondaryColor.getBlue();\nfor (int i = 0; i  4.5f || !mc.player.canSee(target)) return;\nint segments = ModuleManager.optimization ? 32 : 72;\nfloat radius = target.getWidth() * 0.85f;\ndouble wave = (Math.sin(System.currentTimeMillis() / 300.0) + 1.0) * 0.5 * target.getHeight();\nVec3d camPos = mc.gameRenderer.getCamera().getCameraPos();\ndouble x = MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()) - camPos.x;\ndouble y = MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()) - camPos.y + wave;\ndouble z = MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ()) - camPos.z;\nmatrices.push(); matrices.translate(x, y, z);\nVertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugLineStrip(2.0));\nMatrix4f m = matrices.peek().getPositionMatrix();\nint r = ModuleManager.secondaryColor.getRed(), g = ModuleManager.secondaryColor.getGreen(), b = ModuleManager.secondaryColor.getBlue();\nfor (int i = 0; i <= segments; i++) {\ndouble angle = (2.0 * Math.PI * i) / segments;\nbuffer.vertex(m, (float)(Math.cos(angle)*radius), 0, (float)(Math.sin(angle)*radius)).color(r, g, b, 255);\n}\nmatrices.pop();\n}\n}")
-        '
         chmod +x gradlew
 
     - name: Build with Gradle
