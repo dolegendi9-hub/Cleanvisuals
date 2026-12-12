@@ -197,82 +197,9 @@ jobs:
         }        
         }        
         EOF
-cat << 'EOF' > src/main/java/com/cleanvisuals/render/CosmeticRenderer.java
-package com.cleanvisuals.render;
-import com.cleanvisuals.config.ModuleManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
-public class CosmeticRenderer {
-public static void renderChinaHat(MatrixStack matrices, VertexConsumerProvider consumers, PlayerEntity player, float tickDelta) {
-if (!ModuleManager.chinaHat) return;
-MinecraftClient mc = MinecraftClient.getInstance();
-if (player == mc.player && mc.options.getPerspective().isFirstPerson()) return;
-int segments = ModuleManager.optimization ? 34 : 64;
-Vec3d camPos = mc.gameRenderer.getCamera().getCameraPos();
-double x = MathHelper.lerp(tickDelta, player.lastRenderX, player.getX()) - camPos.x;
-double y = MathHelper.lerp(tickDelta, player.lastRenderY, player.getY()) - camPos.y + player.getHeight() - 0.05;
-double z = MathHelper.lerp(tickDelta, player.lastRenderZ, player.getZ()) - camPos.z;
-matrices.push();
-matrices.translate(x, y, z);
-VertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugFilledBox());
-Matrix4f m = matrices.peek().getPositionMatrix();
-int r1 = ModuleManager.primaryColor.getRed(), g1 = ModuleManager.primaryColor.getGreen(), b1 = ModuleManager.primaryColor.getBlue();
-int r2 = ModuleManager.secondaryColor.getRed(), g2 = ModuleManager.secondaryColor.getGreen(), b2 = ModuleManager.secondaryColor.getBlue();
-for (int i = 0; i < segments; i++) {
-double a1 = (2.0 * Math.PI * i) / segments, a2 = (2.0 * Math.PI * (i + 1)) / segments;
-buffer.vertex(m, 0, 0.35f, 0).color(r1, g1, b1, 200);
-buffer.vertex(m, (float) (Math.cos(a1) * 0.65f), 0, (float) (Math.sin(a1) * 0.65f)).color(r2, g2, b2, 140);
-buffer.vertex(m, (float) (Math.cos(a2) * 0.65f), 0, (float) (Math.sin(a2) * 0.65f)).color(r2, g2, b2, 140);
-buffer.vertex(m, 0, 0.35f, 0).color(r1, g1, b1, 200);
-}
-matrices.pop();
-}
-}
-EOF
-cat << 'EOF' > src/main/java/com/cleanvisuals/render/TargetEspRenderer.java
-package com.cleanvisuals.render;
-import com.cleanvisuals.config.ModuleManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
-public class TargetEspRenderer {
-public static void renderTargetRing(MatrixStack matrices, VertexConsumerProvider consumers, LivingEntity target, float tickDelta) {
-if (!ModuleManager.targetEsp || target == null || !target.isAlive()) return;
-MinecraftClient mc = MinecraftClient.getInstance();
-if (mc.player == null || mc.player.distanceTo(target) > 4.5f || !mc.player.canSee(target)) return;
-int segments = ModuleManager.optimization ? 32 : 72;
-float radius = target.getWidth() * 0.85f;
-double wave = (Math.sin(System.currentTimeMillis() / 300.0) + 1.0) * 0.5 * target.getHeight();
-Vec3d camPos = mc.gameRenderer.getCamera().getCameraPos();
-double x = MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()) - camPos.x;
-double y = MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()) - camPos.y + wave;
-double z = MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ()) - camPos.z;
-matrices.push();
-matrices.translate(x, y, z);
-VertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugLineStrip(2.0));
-Matrix4f m = matrices.peek().getPositionMatrix();
-int r = ModuleManager.secondaryColor.getRed(), g = ModuleManager.secondaryColor.getGreen(), b = ModuleManager.secondaryColor.getBlue();
-for (int i = 0; i <= segments; i++) {
-double angle = (2.0 * Math.PI * i) / segments;
-buffer.vertex(m, (float) (Math.cos(angle) * radius), 0, (float) (Math.sin(angle) * radius)).color(r, g, b, 255);
-}
-matrices.pop();
-}
-}
-        EOF
+        python3 -c '
+        open("src/main/java/com/cleanvisuals/render/CosmeticRenderer.java", "w").write("package com.cleanvisuals.render;\nimport com.cleanvisuals.config.ModuleManager;\nimport net.minecraft.client.MinecraftClient;\nimport net.minecraft.client.render.*;\nimport net.minecraft.client.util.math.MatrixStack;\nimport net.minecraft.entity.player.PlayerEntity;\nimport net.minecraft.util.math.*;\nimport org.joml.Matrix4f;\npublic class CosmeticRenderer {\npublic static void renderChinaHat(MatrixStack matrices, VertexConsumerProvider consumers, PlayerEntity player, float tickDelta) {\nif (!ModuleManager.chinaHat) return;\nMinecraftClient mc = MinecraftClient.getInstance();\nif (player == mc.player && mc.options.getPerspective().isFirstPerson()) return;\nint segments = ModuleManager.optimization ? 34 : 64;\nVec3d camPos = mc.gameRenderer.getCamera().getCameraPos();\ndouble x = MathHelper.lerp(tickDelta, player.lastRenderX, player.getX()) - camPos.x;\ndouble y = MathHelper.lerp(tickDelta, player.lastRenderY, player.getY()) - camPos.y + player.getHeight() - 0.05;\ndouble z = MathHelper.lerp(tickDelta, player.lastRenderZ, player.getZ()) - camPos.z;\nmatrices.push(); matrices.translate(x, y, z);\nVertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugFilledBox());\nMatrix4f m = matrices.peek().getPositionMatrix();\nint r1 = ModuleManager.primaryColor.getRed(), g1 = ModuleManager.primaryColor.getGreen(), b1 = ModuleManager.primaryColor.getBlue();\nint r2 = ModuleManager.secondaryColor.getRed(), g2 = ModuleManager.secondaryColor.getGreen(), b2 = ModuleManager.secondaryColor.getBlue();\nfor (int i = 0; i  4.5f || !mc.player.canSee(target)) return;\nint segments = ModuleManager.optimization ? 32 : 72;\nfloat radius = target.getWidth() * 0.85f;\ndouble wave = (Math.sin(System.currentTimeMillis() / 300.0) + 1.0) * 0.5 * target.getHeight();\nVec3d camPos = mc.gameRenderer.getCamera().getCameraPos();\ndouble x = MathHelper.lerp(tickDelta, target.lastRenderX, target.getX()) - camPos.x;\ndouble y = MathHelper.lerp(tickDelta, target.lastRenderY, target.getY()) - camPos.y + wave;\ndouble z = MathHelper.lerp(tickDelta, target.lastRenderZ, target.getZ()) - camPos.z;\nmatrices.push(); matrices.translate(x, y, z);\nVertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugLineStrip(2.0));\nMatrix4f m = matrices.peek().getPositionMatrix();\nint r = ModuleManager.secondaryColor.getRed(), g = ModuleManager.secondaryColor.getGreen(), b = ModuleManager.secondaryColor.getBlue();\nfor (int i = 0; i <= segments; i++) {\ndouble angle = (2.0 * Math.PI * i) / segments;\nbuffer.vertex(m, (float)(Math.cos(angle)*radius), 0, (float)(Math.sin(angle)*radius)).color(r, g, b, 255);\n}\nmatrices.pop();\n}\n}")
+        '
         chmod +x gradlew
 
     - name: Build with Gradle
