@@ -194,7 +194,6 @@ jobs:
             @Override
             public boolean shouldPause() {
                 return false;
-Используйте код с осторожностью.
 }
 }
 EOF
