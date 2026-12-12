@@ -272,3 +272,16 @@ buffer.vertex(m, (float) (Math.cos(angle) * radius), 0, (float) (Math.sin(angle)
 }
 matrices.pop();
 }
+}
+        EOF
+        chmod +x gradlew
+
+    - name: Build with Gradle
+      working-directory: "mod visuals AI"
+      run: ./gradlew build
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: CleanVisuals-1.21.11
+        path: "mod visuals AI/build/libs/*.jar"
